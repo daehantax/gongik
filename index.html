@@ -1778,7 +1778,7 @@ async function vPay(box, live) {
 
 // ---- 급여명세서: 근로기준법 제48조와 시행령 제27조의2의 항목 ----
 function paySlips(box, run, L, E, r) {
-  const pct = v => `${+(+v).toFixed(4)}%`, line = (t, v, how = '') => Number(v) ? `<tr><td>${t}</td><td class="n">${wonz(v)}</td><td class="mute">${esc(how)}</td></tr>` : '';
+  const pct = v => `${+(+v).toFixed(4)}%`, line = (t, v, how = '') => Number(v) ? `<tr><td>${esc(t)}</td><td class="n">${wonz(v)}</td><td class="mute">${esc(how)}</td></tr>` : '';
   box.innerHTML = `<div class="bar noprint"><button class="btn" id="rb">급여대장으로</button><button class="btn pri" id="pr">모두 인쇄</button><span class="mute">한 사람이 한 장씩 인쇄됩니다. 직원에게는 본인 것만 주세요.${run.status === '작성' ? ' 아직 전달하지 않아 금액이 바뀔 수 있습니다.' : ''}</span></div>${L.map(s => { const e = E.get(s.employee_id), how = k => s.fix[k] != null ? s.fix_reason : ''; return `<article class="rcpt payslip"><header><h1 style="margin:0">${ymText(run.ym)}분 급여명세서</h1></header>
     <table><tbody><tr><th>법인</th><td>${esc(S.org.name)}</td><th>지급일</th><td>${run.pay_date}</td></tr><tr><th>이름</th><td>${esc(s.name)}</td><th>사원번호 / 생년월일</th><td>${e.emp_no}${e.birth ? ' / ' + e.birth : ''}</td></tr></tbody></table>
     <table><thead><tr><th>지급 항목</th><th class="n">금액(원)</th><th>계산방법</th></tr></thead><tbody>${line('기본급', s.base)}${line('수당', s.allow, s.calc_memo)}${line('상여', s.bonus)}${line('식대', s.meal)}${line('자가운전보조금', s.car)}${line('보육수당', s.childcare)}${line('출산지원금', s.birth_pay)}${line(s.free_memo || '그 밖의 비과세', s.free)}<tr class="tot"><td>지급 합계</td><td class="n">${wonz(s.gross)}</td><td class="mute">이 가운데 비과세 ${wonz(s.nontax)}원</td></tr></tbody></table>
