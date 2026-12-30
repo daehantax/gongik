@@ -381,9 +381,9 @@ function score(key, q) {
 const accountItems = () => S.accounts.filter(a => a.active && (S.org.has_other || a.seg !== '기타')).map(a => ({ v: a.code, t: `${a.code} ${a.name}`, sub: a.grp, key: `${a.code} ${a.name} ${ALIAS[a.code] || ''}` }));
 const partnerItems = () => S.partners.filter(p => p.active).map(p => ({ v: p.id, t: p.name, sub: `${p.code} ${p.kind}`, key: `${p.name} ${p.code} ${p.biz_no || ''}` }));
 function picker(inp, items, get, set, addNew, keep) {   // keep: 목록에 없는 이름을 지우지 않고 남겨 둔다
-  let list, found = [], hi = 0; const label = () => { const it = items().find(i => i.v === get()); inp.value = it ? it.t : get() ? get() : ''; };
+  let list, found = [], hi = 0, busy = false; const label = () => { const it = items().find(i => i.v === get()); inp.value = it ? it.t : get() ? get() : ''; };
   const close = () => { list?.remove(); list = null; };
-  const choose = async it => { close(); if (it.add) { const id = await addNew(it.add); if (!id) return label(); set(id); } else set(it.v); label(); };
+  const choose = async it => { close(); if (it.add) { busy = true; let id; try { id = await addNew(it.add); } finally { busy = false; } if (!id) return label(); set(id); } else set(it.v); label(); };
   const draw = () => {
     const cur = items().find(i => i.v === get()), q = cur && inp.value === cur.t ? '' : inp.value;
     found = items().map(i => ({ ...i, s: score(i.key, q) })).filter(i => i.s).sort((a, b) => b.s - a.s || (a.t < b.t ? -1 : 1)).slice(0, 40);
@@ -395,11 +395,14 @@ function picker(inp, items, get, set, addNew, keep) {   // keep: 목록에 없�
     list.innerHTML = found.map((i, n) => `<div class="${n === hi ? 'on' : ''}" data-n="${n}"><span>${esc(i.t)}</span><small>${esc(i.sub || '')}</small></div>`).join('') || '<div>찾는 것이 없습니다.</div>';
     $$('[data-n]', list).forEach(d => d.onmousedown = e => { e.preventDefault(); choose(found[+d.dataset.n]); }); $('.on', list)?.scrollIntoView({ block: 'nearest' });
   };
+  // 찾는 것이 없는데 말없이 전의 값으로 돌아가면 틀린 계정으로 저장되므로 알린다
+  const none = t => t && !items().some(i => score(i.key, t));
   inp.autocomplete = 'off'; label();
+  inp.onclick = () => { setTimeout(() => { if (document.activeElement === inp && inp.selectionStart === inp.selectionEnd) inp.select(); }); if (!list) { hi = 0; draw(); } };
   inp.onfocus = () => { inp.select(); hi = 0; draw(); }; inp.oninput = () => { hi = 0; draw(); };
-  inp.onblur = () => { const t = inp.value.trim(), cur = items().find(i => i.v === get()), hit = t && t !== cur?.t ? items().filter(i => i.t === t) : []; close(); if (hit.length === 1) { set(hit[0].v); return label(); } if (keep && t && t !== cur?.t) { if (cur) set(null); inp.value = t; return; } label(); };
+  inp.onblur = () => { const t = inp.value.trim(), cur = items().find(i => i.v === get()), hit = t && t !== cur?.t ? items().filter(i => i.t === t) : []; close(); if (hit.length === 1) { set(hit[0].v); return label(); } if (keep && t && t !== cur?.t) { if (cur) set(null); inp.value = t; return; } if (!busy && t !== cur?.t && none(t)) toast(`'${t}'에 맞는 것이 없어 ${cur ? `'${cur.t}'(으)로 되돌렸습니다.` : '비워 두었습니다.'}`, true); label(); };
   inp.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list) hi += e.key === 'ArrowDown' ? 1 : -1; draw(); }
-    else if (e.key === 'Enter') { e.preventDefault(); const cur = items().find(i => i.v === get()); if (list && found[hi] && inp.value !== cur?.t) choose(found[hi]); else close(); } else if (e.key === 'Escape' && list) { e.stopPropagation(); close(); label(); } };
+    else if (e.key === 'Enter') { e.preventDefault(); const cur = items().find(i => i.v === get()); if (list && found[hi] && inp.value !== cur?.t) choose(found[hi]); else if (!keep && inp.value.trim() !== (cur?.t || '') && none(inp.value.trim())) { e.stopImmediatePropagation(); toast(`'${inp.value.trim()}'에 맞는 것이 없습니다. 코드나 이름을 다시 적어 주세요.`, true); inp.select(); } else close(); } else if (e.key === 'Escape' && list) { e.stopPropagation(); close(); label(); } };
 }
 
 // 로그인
