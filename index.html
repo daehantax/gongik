@@ -1040,7 +1040,9 @@ const cellNum = v => { if (typeof v === 'number') return Math.round(v); const t 
 const sq = c => String(c).replace(/\s/g, ''), isHead = r => r.some(c => /거래일|일자|날짜/.test(sq(c))) && r.some(c => /입금|출금|맡기신|찾으신|거래금액|잔액/.test(sq(c)));   // '거래 일시'처럼 띄어 쓴 제목도 있다
 // '타행이체, 전자금융, NH체크'처럼 거래 방법만 적힌 칸. 다른 칸에 이름이나 내용이 있으면 적요에서 뺀다
 const HOWWORD = /^(타행|당행|자행|일반|실시간|즉시|예약|건별|대량|인터넷|모바일|스마트|폰|텔레|전자금융|펌|오픈|간편|창구|대체|자동|계좌|공동|납부|이체|입금|출금|송금|지급|결제|체크|직불|카드|뱅킹|뱅크|CMS|FBS|CC|CD|ATM|PC|IB|BZ|SOL|WON|NH|KB|IBK|신한|우리|하나|농협|국민|기업|[\s()\/·-])+$/i;
-const joinText = (cells, inn) => { const t = [...new Set(cells.map(x => String(x ?? '').trim()).filter(Boolean))], u = t.filter(x => !HOWWORD.test(x) || (inn && /CMS/i.test(x))), v = u.length ? u : t; return v.filter((x, i) => !v.some((y, j) => j !== i && y.length > x.length && y.includes(x))).join(' '); };
+// 적요의 주민등록번호는 서버로 보내기 전에 지운다. 줄표가 없는 13자리는 검증번호까지 맞을 때만(계좌번호와 헷갈리지 않게)
+const noRrn = t => t.replace(/(?<!\d)(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(\s*-?\s*)([1-8]\d{6})(?!\d)/g, (m, a, h, b) => { const d = a + b, s = [2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5].reduce((x, w, i) => x + w * d[i], 0); return h.includes('-') || (11 - s % 11) % 10 === +d[12] ? ' ' : m; }).replace(/\s+/g, ' ').trim();
+const joinText = (cells, inn) => { const t = [...new Set(cells.map(x => /\d{6}\s*-?\s*\d{7}/.test(x) ? noRrn(String(x)) : String(x ?? '').trim()).filter(Boolean))], u = t.filter(x => !HOWWORD.test(x) || (inn && /CMS/i.test(x))), v = u.length ? u : t; return v.filter((x, i) => !v.some((y, j) => j !== i && y.length > x.length && y.includes(x))).join(' '); };
 function parseBank(sheets) {
   for (const aoa of sheets) {
     const at = aoa.slice(0, 40).findIndex(isHead); if (at < 0) continue;
